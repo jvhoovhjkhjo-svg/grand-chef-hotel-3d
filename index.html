@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Grand Chef Hotel 3D — Culinary Tycoon</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="canvas-container"></div>
+
+    <!-- World-space 2D Floating Labels Layer (Station Progress, Order Bubbles, Cash Popups) -->
+    <div id="world-labels"></div>
+
+    <!-- Top HUD Bar -->
+    <header id="top-hud">
+      <div class="hud-left">
+        <div class="hotel-badge" id="hud-hotel-badge" title="Click to Upgrade Hotel!">
+          <span class="hotel-stars" id="hud-stars">⭐</span>
+          <div class="hotel-titles">
+            <div class="hotel-name" id="hud-hotel-name">Roadside Diner</div>
+            <div class="hotel-sub" id="hud-hotel-sub">Tier 1/10 • +0% Tips</div>
+          </div>
+        </div>
+
+        <div class="stat-pill coins-pill">
+          <span class="stat-icon">💰</span>
+          <div>
+            <div class="stat-val" id="hud-coins">$150</div>
+            <div class="stat-lbl">Treasury</div>
+          </div>
+        </div>
+
+        <div class="stat-pill rep-pill">
+          <span class="stat-icon">🏆</span>
+          <div>
+            <div class="stat-val" id="hud-served">0</div>
+            <div class="stat-lbl">Served (<span id="hud-combo">x1.0</span>)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button class="hud-btn mp-glow" id="btn-open-mp">
+          <span>🌐</span> Multiplayer (<span id="hud-mp-count">1P</span>)
+        </button>
+        <button class="hud-btn primary-glow" id="btn-open-upgrades">
+          <span>⬆️</span> Upgrades <span class="badge-dot" id="upgrade-dot" style="display:none;">!</span>
+        </button>
+        <button class="hud-btn menu-glow" id="btn-open-menu">
+          <span>📖</span> Food Menu (<span id="hud-menu-count">4/20</span>)
+        </button>
+        <button class="hud-btn express-glow" id="btn-quick-cook" title="Instant Express Cook helper for nearby order!">
+          <span>⚡</span> Smart Prep [Q]
+        </button>
+        <button class="hud-btn chat-glow" id="btn-toggle-chat" title="Toggle Live Kitchen Chat [T]">
+          <span>💬</span> Chat <span class="badge-dot" id="chat-unread-dot" style="display:none;">0</span>
+        </button>
+        <button class="hud-btn icon-only" id="btn-camera" title="Switch Camera View [C]">🎥</button>
+        <button class="hud-btn icon-only" id="btn-mute" title="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <!-- Live Real-Time Kitchen Chat Dock (Right Side) -->
+    <aside id="chat-dock" class="chat-dock">
+      <div class="chat-header">
+        <span>💬 Live Kitchen Chat</span>
+        <button class="close-mini" id="btn-minimize-chat" title="Minimize Chat">_</button>
+      </div>
+      <div id="chat-messages" class="chat-messages">
+        <div class="chat-msg system">👨‍🍳 Press <b>[T]</b> to type or click a quick kitchen callout below!</div>
+      </div>
+      <div class="chat-quick-row">
+        <button class="quick-chat-chip" data-msg="🔥 Need Grill!">🔥 Grill!</button>
+        <button class="quick-chat-chip" data-msg="🍽️ Plating now!">🍽️ Plating!</button>
+        <button class="quick-chat-chip" data-msg="🛎️ Order Up!">🛎️ Order Up!</button>
+        <button class="quick-chat-chip" data-msg="👏 Nice job Chef!">👏 Nice!</button>
+      </div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-input" type="text" maxlength="160" autocomplete="off" placeholder="Message chefs... [Press T]" />
+        <button type="submit" class="chat-send-btn">Send</button>
+      </form>
+    </aside>
+
+    <!-- Active Customer Orders Ticket Rail (Left Side) -->
+    <aside id="orders-rail">
+      <div class="rail-title">🧾 Live Guest Orders</div>
+      <div id="orders-list"></div>
+    </aside>
+
+    <!-- Chef Held Item + Nearby Station Context Bar (Bottom Center) -->
+    <div id="chef-action-bar">
+      <div class="held-card" id="held-card">
+        <div class="held-label">CHEF HANDS</div>
+        <div class="held-content" id="held-content">👐 Empty Hands</div>
+      </div>
+      <div class="prompt-card" id="prompt-card">
+        <div class="prompt-title" id="prompt-title">Walk to any Kitchen Station or Click it!</div>
+        <div class="prompt-keys">
+          <span><b>WASD / Arrows / Click</b> Move</span>
+          <span><b>E / Space</b> Interact</span>
+          <span><b>Shift</b> Dash</span>
+          <span><b>Q</b> Smart Prep</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pantry Ingredient Picker Popup (Appears when interacting with a Pantry Crate) -->
+    <div id="pantry-popup" class="popup-overlay" style="display:none;">
+      <div class="pantry-box">
+        <div class="pantry-header">
+          <span id="pantry-title">Select Fresh Ingredient</span>
+          <button class="close-mini" id="btn-close-pantry">✕</button>
+        </div>
+        <div class="pantry-grid" id="pantry-grid"></div>
+        <div class="pantry-hint">Press <b>1 - 4</b> or Click an ingredient to grab it!</div>
+      </div>
+    </div>
+
+    <!-- UPGRADES MODAL (Hotel Prestige 10x + Tools 8x + Sous-Chef Bots) -->
+    <div id="modal-upgrades" class="modal-backdrop" style="display:none;">
+      <div class="modal-panel">
+        <div class="modal-header">
+          <div>
+            <h2>🏨 Grand Hotel & Kitchen Upgrades</h2>
+            <p>Upgrade your hotel across 10 Luxury Star Tiers and level up all 8 kitchen tools & AI Sous-Chefs!</p>
+          </div>
+          <button class="modal-close" data-close="modal-upgrades">✕</button>
+        </div>
+
+        <div class="upgrade-tabs">
+          <button class="utab active" data-tab="tab-hotel">🏰 Hotel Star Tiers (10 Levels)</button>
+          <button class="utab" data-tab="tab-tools">🔪 Kitchen Tools & Bots (60+ Levels)</button>
+        </div>
+
+        <div id="tab-hotel" class="utab-content active">
+          <div id="hotel-upgrade-banner"></div>
+          <div class="tier-roadmap" id="hotel-tier-list"></div>
+        </div>
+
+        <div id="tab-tools" class="utab-content">
+          <div class="tools-grid" id="tools-upgrade-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FOOD VARIETIES & RECIPE COOKBOOK MODAL (20 Dishes!) -->
+    <div id="modal-menu" class="modal-backdrop" style="display:none;">
+      <div class="modal-panel">
+        <div class="modal-header">
+          <div>
+            <h2>🍽️ Gourmet Hotel Menu & Cookbook (20 Varieties)</h2>
+            <p>Unlock high-paying culinary dishes from Burgers & Wood-Fired Pizzas to Sushi, Biryani, Steak & Lava Cakes!</p>
+          </div>
+          <button class="modal-close" data-close="modal-menu">✕</button>
+        </div>
+        <div class="recipes-grid" id="recipes-grid"></div>
+      </div>
+    </div>
+
+    <!-- SERVERLESS MULTIPLAYER MODAL (WebRTC P2P + Local 2P Keyboard + Multi-Tab Sync) -->
+    <div id="modal-mp" class="modal-backdrop" style="display:none;">
+      <div class="modal-panel" style="max-width:740px;">
+        <div class="modal-header">
+          <div>
+            <h2>🌐 Serverless Multiplayer Co-Op Kitchen</h2>
+            <p>Play together with ZERO backend server using WebRTC Peer-to-Peer, Local 2-Player Keyboard, or Multi-Tab Sync!</p>
+          </div>
+          <button class="modal-close" data-close="modal-mp">✕</button>
+        </div>
+
+        <div class="mp-body">
+          <!-- Status & Profile Row -->
+          <div class="mp-status-bar">
+            <div>
+              <div style="font-size:0.72rem;color:#93c5fd;font-weight:800;">CONNECTION STATUS</div>
+              <div id="mp-status-text" style="font-size:1rem;font-weight:800;color:#fde68a;">Solo Mode (Ready to Connect)</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input id="mp-chef-name" class="mp-input" style="width:145px;" placeholder="Your Chef Name" value="Chef Master" />
+              <button class="buy-btn" id="btn-mp-disconnect" style="background:#ef4444;color:#fff;">Disconnect</button>
+            </div>
+          </div>
+
+          <div class="mp-modes-grid">
+            <!-- Mode 1: Online WebRTC P2P Room Code -->
+            <div class="mp-card">
+              <div class="mp-badge">🌍 ONLINE P2P (WEBRTC)</div>
+              <h3>Play Across Different Devices</h3>
+              <p>Direct browser-to-browser DataChannel! Host generates a 5-letter Room Code; friends enter the code anywhere to join your 3D hotel.</p>
+              <div style="display:flex;gap:8px;margin-top:8px;">
+                <button class="buy-btn" id="btn-mp-host" style="flex:1;">🏠 Host Room</button>
+              </div>
+              <div id="mp-room-display" class="mp-code-box" style="display:none;">
+                <span>Room Code: <b id="mp-room-code-val">-----</b></span>
+                <button class="close-mini" id="btn-copy-code" title="Copy Invite Link" style="width:auto;padding:0 10px;font-weight:700;">📋 Copy Link</button>
+              </div>
+              <div style="display:flex;gap:6px;margin-top:8px;">
+                <input id="mp-join-code" class="mp-input" placeholder="Enter 5-Letter Code" maxlength="8" style="flex:1;text-transform:uppercase;" />
+                <button class="buy-btn" id="btn-mp-join" style="background:#38bdf8;color:#0f172a;">Join</button>
+              </div>
+            </div>
+
+            <!-- Mode 2: Same-Keyboard 2-Player Co-op -->
+            <div class="mp-card">
+              <div class="mp-badge" style="color:#4ade80;">🎮 INSTANT COUCH CO-OP</div>
+              <h3>2 Chefs on One Keyboard</h3>
+              <p>Zero network required! Spawns <b>Chef #2 (Emerald Hat)</b> right in your kitchen immediately so two players can cook side-by-side!</p>
+              <div class="mp-controls-mini">
+                <div><b>Chef 1 (Red):</b> WASD + [E / Space] + [Q]</div>
+                <div><b>Chef 2 (Green):</b> Arrow Keys + [Enter / /]</div>
+              </div>
+              <button class="buy-btn" id="btn-mp-local2p" style="width:100%;margin-top:8px;">
+                ➕ Enable 2-Player Keyboard Co-Op
+              </button>
+            </div>
+
+            <!-- Mode 3: Offline Multi-Tab BroadcastChannel -->
+            <div class="mp-card" style="grid-column: 1 / -1;">
+              <div class="mp-badge" style="color:#fbbf24;">⚡ ZERO-INTERNET MULTI-TAB TEST</div>
+              <h3>Instant Two-Tab Sync (BroadcastChannel API)</h3>
+              <p>Want to test multiplayer right now on one screen without even touching WebRTC? Open this game in two browser tabs, click <b>Tab 1: Host</b> here and <b>Tab 2: Guest</b> in the other tab!</p>
+              <div style="display:flex;gap:10px;margin-top:8px;">
+                <button class="buy-btn" id="btn-mp-tab-host" style="flex:1;background:#f59e0b;color:#0f172a;">Tab 1: Start Local Host</button>
+                <button class="buy-btn" id="btn-mp-tab-guest" style="flex:1;background:#60a5fa;color:#0f172a;">Tab 2: Join as Local Guest</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Welcome / Start Splash Banner -->
+    <div id="welcome-modal" class="modal-backdrop">
+      <div class="welcome-card">
+        <div class="welcome-crown">👨‍🍳🏨✨</div>
+        <h1>GRAND CHEF HOTEL 3D</h1>
+        <p class="welcome-tagline">
+          Run a bustling 3D hotel kitchen! Cook <b>20 varieties of world cuisine</b> for hungry guests, upgrade your
+          <b>cooking tools 8x each</b>, hire <b>Robot Sous-Chefs</b>, and evolve your Roadside Diner into a
+          <b>10-Tier Celestial 5-Star Palace</b>!
+        </p>
+        <div class="welcome-controls-grid">
+          <div><span>🏃 Move Chef</span><b>WASD / Arrow Keys</b> or <b>Click Anywhere</b></div>
+          <div><span>🍳 Cook / Grab / Serve</span><b>Space / E</b> or <b>Click Station</b></div>
+          <div><span>⚡ Smart Auto-Step</span><b>Press [Q]</b> to auto-fetch/prep next needed ingredient</div>
+          <div><span>💨 Turbo Dash</span><b>Shift</b> to sprint across the hotel</div>
+        </div>
+        <button id="btn-start-game" class="start-btn">🔥 Open Hotel Kitchen!</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
